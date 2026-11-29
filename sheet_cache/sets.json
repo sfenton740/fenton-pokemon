@@ -111,13 +111,5 @@
     "size": null,
     "wishlist": false,
     "released": "2023-09-01"
-  },
-  {
-    "name": "Vivid Voltage",
-    "code": "VIV",
-    "api": "swsh4",
-    "size": null,
-    "wishlist": false,
-    "released": "2020-11-13"
   }
 ]
