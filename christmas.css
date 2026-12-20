@@ -1,0 +1,48 @@
+/* Christmas flare: turned on by christmas.js from Dec 24 through Dec 26, or with ?christmas=1 to preview. */
+body.xmas .mini-ball{position:relative;overflow:visible}
+body.xmas .mini-ball::before{content:"";position:absolute;left:-7px;top:-15px;width:40px;height:22px;z-index:2;pointer-events:none;
+  background:
+    radial-gradient(circle at 33px 6px,#fff 0 5px,transparent 5.5px),
+    linear-gradient(#fff,#fff) 0 100%/40px 6px no-repeat,
+    linear-gradient(135deg,#f0463a,#c4160c) 6px 0/28px 17px no-repeat;
+  border-radius:60% 60% 0 0 / 100% 100% 0 0;transform:rotate(-18deg);transform-origin:20% 100%}
+body.xmas .mini-ball::after{content:"";position:absolute;left:-8px;top:1px;width:42px;height:7px;background:#fff;border-radius:6px;z-index:3;pointer-events:none;transform:rotate(-8deg)}
+
+/* string of colored lights, just under the header, never catches taps */
+.xmas-lights{position:relative;height:26px;pointer-events:none;overflow:hidden;
+  background:linear-gradient(#1f5a2e,#1f5a2e) 0 3px/100% 3px no-repeat}
+.xmas-lights i{position:absolute;top:6px;width:12px;height:16px;border-radius:50% 50% 45% 45%;box-shadow:0 0 8px 2px currentColor}
+.xmas-lights i:nth-child(odd){animation:xmas-twinkle 1.8s ease-in-out infinite alternate}
+.xmas-lights i:nth-child(even){animation:xmas-twinkle 1.8s ease-in-out .9s infinite alternate}
+@keyframes xmas-twinkle{from{opacity:.55}to{opacity:1}}
+
+/* gentle snow, behind taps */
+.xmas-snow{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.xmas-snow span{position:absolute;top:-20px;border-radius:50%;background:#fff;opacity:.8;box-shadow:0 0 3px rgba(120,150,200,.5);
+  animation:xmas-fall linear infinite}
+@keyframes xmas-fall{to{transform:translateY(105vh) translateX(18px)}}
+
+/* greeting */
+.xmas-hello{margin:6px 0 12px;padding:12px 14px;border-radius:22px;border:4px solid #1f5a2e;text-align:center;
+  background:linear-gradient(160deg,#d7263d,#a4161a);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.xmas-hello h1{margin:0;font-size:26px;line-height:1.2;font-weight:900;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.xmas-hello p{margin:6px 0 0;font-size:19px;font-weight:800}
+
+/* present */
+.xmas-gift{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 12px;padding:12px 16px;min-height:96px;text-align:left;
+  border:5px solid var(--ink);border-radius:26px;background:linear-gradient(160deg,#2e9e44,#1f7a33);color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.22)}
+.xmas-gift:active{transform:translateY(3px)}
+.xmas-gift .xg-art{font-size:54px;line-height:1;flex:0 0 auto}
+.xmas-gift .xg-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.xmas-gift .xg-txt b{font-size:24px;font-weight:900;line-height:1.15}
+.xmas-gift .xg-txt span{font-size:18px;font-weight:800}
+.xmas-gift.open{background:linear-gradient(160deg,#fff,#fff4c2);color:var(--ink);border-color:#c4160c}
+.xmas-gift.open .xg-txt b{font-size:24px}
+.xmas-gift.shake .xg-art{animation:xmas-pop .5s ease}
+@keyframes xmas-pop{0%{transform:scale(.6) rotate(-8deg)}60%{transform:scale(1.2) rotate(6deg)}100%{transform:scale(1)}}
+
+@media (prefers-reduced-motion:reduce){
+  .xmas-snow{display:none}
+  .xmas-lights i{animation:none}
+  .xmas-gift.shake .xg-art{animation:none}
+}
