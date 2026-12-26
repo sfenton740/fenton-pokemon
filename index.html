@@ -15,9 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="data.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="games.css">
-<link rel="stylesheet" href="math.css">
 <link rel="stylesheet" href="christmas.css">
 </head>
 <body>
@@ -29,14 +28,10 @@
 </header>
 <main id="app"><div class="loading"><div class="ball spin"></div><p>Loading…</p></div></main>
 <div id="modal" hidden></div>
-<script src="games.js"></script>
-<script src="trainer-dex.js"></script>
-<script src="trainer.js"></script>
-<script src="tcg.js"></script>
-<script src="trivia.js"></script>
-<script src="math.js"></script>
-<script src="set-guides.js"></script>
-<script src="app.js"></script>
-<script src="christmas.js"></script>
+<script defer src="trainer-dex.js"></script>
+<script defer src="trainer.js"></script>
+<script defer src="set-guides.js"></script>
+<script defer src="app.js"></script>
+<script defer src="christmas.js"></script>
 </body>
 </html>

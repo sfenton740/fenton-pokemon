@@ -11,6 +11,87 @@ const pct = v => v == null ? '' : (v > 0 ? '+' : '') + Math.round(v * 100) + '%'
 const TR = {up: '➕', down: '➖', same: '⏸️', new: '🆕'};
 const TRW = {up: 'Going up', down: 'Going down', same: 'About the same', new: 'New card'};
 const VERD = {gem: '💎 Worth it', maybe: '🤔 Maybe', no: '❌ Not worth it'};
+
+/* Lazy chunks: price history, master binder layouts, and Game Time code load only when needed. */
+let PH = null, phPromise = null;
+const masterCache = Object.create(null);
+const masterPromises = Object.create(null);
+let gamesPromise = null;
+const GAME_ROUTES = new Set(['games', 'music', 'trainer', 'collection', 'leaderboard', 'tcg', 'trivia', 'math', 'memory', 'who']);
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src; el.async = false;
+    el.onload = () => resolve();
+    el.onerror = () => reject(new Error('Could not load ' + src));
+    document.body.appendChild(el);
+  });
+}
+function loadStyle(href) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`link[data-lazy="${href}"]`)) return resolve();
+    const el = document.createElement('link');
+    el.rel = 'stylesheet'; el.href = href; el.dataset.lazy = href;
+    el.onload = () => resolve();
+    el.onerror = () => reject(new Error('Could not load ' + href));
+    document.head.appendChild(el);
+  });
+}
+function loadGames() {
+  if (window.FentonGames && window.FentonTCG && window.FentonTrivia && window.FentonMath) return Promise.resolve();
+  if (!gamesPromise) {
+    gamesPromise = Promise.all([loadStyle('games.css'), loadStyle('math.css')])
+      .then(() => loadScript('games.js'))
+      .then(() => Promise.all(['tcg.js', 'trivia.js', 'math.js'].map(loadScript)))
+      .catch(err => { gamesPromise = null; throw err; });
+  }
+  return gamesPromise;
+}
+function loadPriceHistory() {
+  if (PH) return Promise.resolve(PH);
+  if (!phPromise) {
+    phPromise = fetch('price_history.json', {cache: 'no-cache'}).then(r => {
+      if (!r.ok) throw new Error('price history');
+      return r.json();
+    }).then(j => { PH = j; return PH; }).catch(err => { phPromise = null; throw err; });
+  }
+  return phPromise;
+}
+function expandMaster(M) {
+  if (!M || !M.compact) return M;
+  const img200 = pid => `https://tcgplayer-cdn.tcgplayer.com/product/${pid}_200w.jpg`;
+  const img400 = pid => `https://tcgplayer-cdn.tcgplayer.com/product/${pid}_400w.jpg`;
+  const prod = pid => `https://www.tcgplayer.com/product/${pid}`;
+  for (const pg of M.pages || []) {
+    for (const s of pg) {
+      if (!s || !s.pid) continue;
+      if (!s.img) s.img = img200(s.pid);
+      if (!s.big) s.big = img400(s.pid);
+      if (!s.url) s.url = prod(s.pid);
+    }
+  }
+  for (const o of M.owned || []) {
+    if (o && o.pid && !o.img) o.img = img200(o.pid);
+  }
+  return M;
+}
+function masterSummary(slug) {
+  return (D.masters || []).find(m => m && (m.slug === slug || m.guide === slug || m.key === slug)) || null;
+}
+function loadMaster(slug) {
+  const sum = masterSummary(slug);
+  if (!sum) return Promise.resolve(null);
+  if (masterCache[sum.key]) return Promise.resolve(masterCache[sum.key]);
+  if (!masterPromises[sum.key]) {
+    masterPromises[sum.key] = fetch(sum.file, {cache: 'no-cache'}).then(r => {
+      if (!r.ok) throw new Error(sum.file);
+      return r.json();
+    }).then(M => { masterCache[sum.key] = expandMaster(M); return masterCache[sum.key]; })
+      .catch(err => { masterPromises[sum.key] = null; throw err; });
+  }
+  return masterPromises[sum.key];
+}
+
 const card = id => D.cards[id];
 const fmtDate = s => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}); };
 const IMG = (c, cls = '') => c && c.img
@@ -41,7 +122,7 @@ function setTitle(t, back = true) { $title.textContent = t; $back.hidden = !back
 function home() {
   setTitle('Our Pokémon', false);
   const t = D.totals, ms = masterStats(), pts1m = sliceHist(D.history, 30), TR = window.Trainer;
-  const pics = ['me55-23', 'me55-9', 'me55-116', 'me55-63'].map(id => `<img src="games/art/${id}.jpg" alt="" draggable="false">`).join('');
+  const pics = ['me55-23', 'me55-9', 'me55-116', 'me55-63'].map(id => `<img src="games/art/${id}.jpg" alt="" draggable="false" loading="lazy" decoding="async">`).join('');
   $app.innerHTML = `
   <div class="h-top">
     <a class="h-val" href="#/value"><span class="lbl">💰 Our cards are worth</span><span class="big">${money(t.value)}</span><span id="homeChg">${chgHtml(pts1m, true)}</span></a>
@@ -124,7 +205,8 @@ function sliceHist(hist, days) {
   return pts;
 }
 function cardHist(id) {
-  const arr = (D.ph && D.ph[id]) || [], dates = D.dates || [];
+  const src = PH || D;
+  const arr = (src.ph && src.ph[id]) || [], dates = (src.dates && src.dates.length ? src.dates : D.dates) || [];
   const out = [];
   for (let i = 0; i < dates.length; i++) if (arr[i] != null) out.push([dates[i], arr[i]]);
   return out;
@@ -301,7 +383,7 @@ function preSectionOf(M, page) {
   return (M.sections || []).find(s => page >= s.start_page && page <= s.end_page) || null;
 }
 function allMasters() {
-  return [D.c30_master, D.pre_master, D.dlr_master, D.pbl_master].filter(Boolean);
+  return (D.masters || []).map(m => masterCache[m.key] || m).filter(Boolean);
 }
 function masterBySlug(slug) {
   return allMasters().find(m => m && (m.slug === slug || m.guide === slug)) || null;
@@ -613,6 +695,14 @@ function unlockScroll() {
 }
 function openCard(id) {
   const c = card(id); if (!c) return;
+  if (!PH) {
+    loadPriceHistory().then(() => { if (card(id)) openCard(id); }).catch(() => openCardNow(id));
+    return;
+  }
+  openCardNow(id);
+}
+function openCardNow(id) {
+  const c = card(id); if (!c) return;
   const tr = c.trend === 'new' ? '🆕 New' : `${TR[c.trend]} <span class="${c.trend}">${pct(c.pct)}</span>`;
   const psa = c.psa != null ? money0(c.psa) : '—';
   $modal.innerHTML = `<button class="hbtn mclose close" aria-label="Close">✖️</button>
@@ -729,13 +819,36 @@ function setGuide(slug) {
 }
 
 /* ---------- router ---------- */
+let routeSeq = 0;
 function route() {
   if (!D) return;
+  const seq = ++routeSeq;
   if (!$modal.hidden) closeCard(true);
-  const p = location.hash.replace(/^#\/?/, '').split('/');
+  let p = location.hash.replace(/^#\/?/, '').split('/');
+  const alias = {tcg: 'tcg', trivia: 'trivia', math: 'math', memory: 'memory', who: 'who'};
+  if (alias[p[0]]) p = ['games', alias[p[0]]].concat(p.slice(1));
+  if (p[0] === 'master-30th' || p[0] === '30c') p[0] = '30th-celebration';
+  const masterHit = masterSummary(p[0]);
+  const needsGames = GAME_ROUTES.has(p[0]);
+  const go = () => {
+    if (seq !== routeSeq) return;
+    renderRoute(p);
+  };
+  const jobs = [];
+  if (needsGames) jobs.push(loadGames());
+  if (masterHit) jobs.push(loadMaster(p[0]));
+  if (p[0] === 'card') jobs.push(loadPriceHistory().catch(() => null));
+  if (!jobs.length) return go();
+  $app.innerHTML = '<div class="loading"><div class="ball spin"></div><p>Loading…</p></div>';
+  Promise.all(jobs).then(go).catch(() => {
+    if (seq !== routeSeq) return;
+    $app.innerHTML = '<div class="empty-msg">😢 Could not load this page. Check the internet and try again.</div>';
+  });
+}
+function renderRoute(p) {
   window.scrollTo(0, 0);
   document.body.classList.toggle('game-mode', p[0] === 'games');
-  document.body.classList.toggle('pre-mode', !!masterBySlug(p[0]));
+  document.body.classList.toggle('pre-mode', !!masterBySlug(p[0]) || !!masterSummary(p[0]));
   document.body.classList.toggle('guide-mode', p[0] === 'guide' || p[0] === 'guides');
   if (window.FentonGames) window.FentonGames.stop();
   switch (p[0]) {
@@ -750,6 +863,7 @@ function route() {
     case 'prismatic':
     case 'delta-reign':
     case 'pitch-black':
+    case '30th-celebration':
       return masterBinder(masterBySlug(p[0]), +p[1] || 1);
     case 'guides': return guidesIndex();
     case 'guide': return p[1] ? setGuide(p[1]) : guidesIndex();
@@ -762,7 +876,9 @@ function route() {
     case 'opened': return opened();
     case 'search': return search(decodeURIComponent(p[1] || ''));
     case 'card': home(); return openCard(decodeURIComponent(p[1] || ''));
-    default: return home();
+    default:
+      if (masterSummary(p[0])) return masterBinder(masterBySlug(p[0]), +p[1] || 1);
+      return home();
   }
 }
 window.addEventListener('hashchange', route);
@@ -770,5 +886,10 @@ window.addEventListener('popstate', () => { if (!$modal.hidden && !(history.stat
 
 fetch('data.json', {cache: 'no-cache'}).then(r => r.json()).then(d => { D = d; route(); })
   .catch(() => { $app.innerHTML = '<div class="empty-msg">😢 Could not load the cards. Check the internet and try again.</div>'; });
+const hdrMusic = document.getElementById('hdrMusic');
+if (hdrMusic) hdrMusic.addEventListener('click', () => {
+  if (window.FentonGames) return;
+  loadGames().then(() => { if (hdrMusic) hdrMusic.click(); }).catch(() => {});
+});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

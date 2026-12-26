@@ -157,6 +157,101 @@ def build_set_master(rows, catalog_path, codes, name_needles, defaults):
                 pages_n=n_pages, empty=cat['totals']['empty_pockets'],
                 variants=variants, sections=sections, pages=pages, owned=owned, doubtful=doubtful)
 
+
+IMG200 = 'https://tcgplayer-cdn.tcgplayer.com/product/{pid}_200w.jpg'
+IMG400 = 'https://tcgplayer-cdn.tcgplayer.com/product/{pid}_400w.jpg'
+MASTER_FILES = (
+    ('c30', 'c30_master', 'master_c30.json'),
+    ('pre', 'pre_master', 'master_pre.json'),
+    ('dlr', 'dlr_master', 'master_dlr.json'),
+    ('pbl', 'pbl_master', 'master_pbl.json'),
+)
+
+def _dump(name, obj):
+    with open(os.path.join(SITE, name), 'w') as fh:
+        json.dump(obj, fh, ensure_ascii=False, separators=(',', ':'))
+
+def _compact_slot(s):
+    if not s:
+        return s
+    s = dict(s)
+    pid = s.get('pid')
+    if pid:
+        if s.get('img') == IMG200.format(pid=pid):
+            s.pop('img', None)
+        if s.get('big') == IMG400.format(pid=pid):
+            s.pop('big', None)
+        url = s.get('url') or ''
+        if url == f'https://www.tcgplayer.com/product/{pid}' or url.startswith(f'https://www.tcgplayer.com/product/{pid}/'):
+            s.pop('url', None)
+    return s
+
+def compact_master(M):
+    if not M:
+        return M
+    M = dict(M)
+    pages = []
+    for pg in M.get('pages') or []:
+        pages.append([_compact_slot(s) for s in pg])
+    M['pages'] = pages
+    owned = []
+    for o in M.get('owned') or []:
+        o = dict(o)
+        try:
+            slot = (M['pages'][o['page'] - 1] or [])[o['pocket'] - 1]
+        except Exception:
+            slot = None
+        pid = (slot or {}).get('pid')
+        if pid:
+            o['pid'] = pid
+            if o.get('img') == IMG200.format(pid=pid):
+                o.pop('img', None)
+        owned.append(o)
+    if 'owned' in M:
+        M['owned'] = owned
+    M['compact'] = 1
+    return M
+
+def write_split(out, ph, dates):
+    """Core data.json without price history or master layouts, plus lazy files."""
+    masters = []
+    for key, field, fname in MASTER_FILES:
+        M = out.get(field)
+        if M:
+            masters.append(dict(key=key, name=M.get('name'), emoji=M.get('emoji'), slug=M.get('slug'),
+                                guide=M.get('guide'), have=M.get('have'), total=M.get('total'), file=fname))
+            _dump(fname, compact_master(M))
+        out.pop(field, None)
+    out.pop('ph', None)
+    out['masters'] = masters
+    _dump('data.json', out)
+    _dump('price_history.json', dict(dates=dates, ph=ph))
+
+def check_split(card_count):
+    core = json.load(open(os.path.join(SITE, 'data.json')))
+    assert 'ph' not in core, 'data.json still has ph'
+    for _, field, _ in MASTER_FILES:
+        assert field not in core, f'data.json still has {field}'
+    assert len(core.get('cards') or {}) >= 1
+    assert core['totals']['cards'] == card_count
+    assert isinstance(core.get('masters'), list) and len(core['masters']) == 4
+    hist = json.load(open(os.path.join(SITE, 'price_history.json')))
+    assert hist.get('dates') == core.get('dates')
+    assert isinstance(hist.get('ph'), dict) and hist['ph']
+    for key, field, fname in MASTER_FILES:
+        M = json.load(open(os.path.join(SITE, fname)))
+        assert M.get('compact') == 1, fname
+        assert M.get('pages'), fname
+        summary = next(m for m in core['masters'] if m['key'] == key)
+        assert summary['slug'] == M.get('slug') and summary['have'] == M.get('have') and summary['total'] == M.get('total')
+        for pg in M['pages']:
+            for slot in pg:
+                if not slot:
+                    continue
+                pid = slot.get('pid')
+                assert pid, fname
+                assert 'img' not in slot and 'big' not in slot and 'url' not in slot, (fname, slot.get('name'))
+
 def main():
     data = json.load(open(COLL)); rows = data['cards']
     S = load('settings'); sets_cfg = load('sets'); binders_cfg = load('binders'); opened = load('opened_products')
@@ -336,8 +431,7 @@ def main():
         dates=dates, history=history, ph=ph, master=master, pre_master=pre_master, dlr_master=dlr_master, pbl_master=pbl_master, c30_master=c30_master, binders=binders, sets=sets, wishlist=wishlist,
         opened=[dict(o, img=img(o.get('url'))) for o in opened],
         cards={c['id']: c for c in cl})
-    with open(os.path.join(SITE, 'data.json'), 'w') as fh:
-        json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
+    write_split(out, ph, dates)
     t = out['totals']
     print(f"data.json: {len(cl)} cards, value ${t['value']:,.2f} ({t['cards']} cards, {t['different']} different), "
           f"30d ago ${t['value_30d']:,.2f}, up {t['up']} / down {t['down']} / same {t['same']} / new {t['new']}, "
@@ -369,6 +463,7 @@ def main():
     print(f"  history: {len(dates)} days ({dates[0]} → {dates[-1]}), {sum(1 for a in ph.values() if any(x is not None for x in a))} cards with prices")
     if '--check' in sys.argv:
         assert t['cards'] == sum(r.get('owned_qty') or 0 for r in rows)
+        check_split(t['cards'])
         print('check ok')
 
 if __name__ == '__main__':
