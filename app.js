@@ -127,6 +127,56 @@ function row(id, right, extra = '', rank = '') {
     <div class="mid"><div class="nm">${esc(c.name)}</div><div class="sm">${esc(c.set)} · #${esc(c.num)}</div>${extra}</div>
     <div class="rt">${right}</div></button>`;
 }
+
+function updateBottomNav(route) {
+  const nav = document.getElementById('bottomNav');
+  if (!nav) return;
+  const cards = new Set(['cards','binder','sets','set','wish','guides','guide','opened','prismatic','delta-reign','pitch-black','30th-celebration','compare']);
+  const value = new Set(['value','movers','grading','top']);
+  const games = new Set(['games','music','trainer','collection','leaderboard','tcg','trivia','math']);
+  let tab = 'home';
+  if (!route) tab = 'home';
+  else if (route === 'search') tab = 'search';
+  else if (games.has(route)) tab = 'games';
+  else if (value.has(route)) tab = 'value';
+  else if (cards.has(route) || masterSummary(route)) tab = 'cards';
+  else if (route === 'card') tab = 'search';
+  nav.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+}
+function speakText(text) {
+  if (!('speechSynthesis' in window) || !text) return false;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+    return true;
+  } catch (e) { return false; }
+}
+function ownedLine(c) {
+  if (!c.qty) return 'We are still looking for this one!';
+  const copies = c.qty === 1 ? '1 copy' : `${c.qty} copies`;
+  const where = (c.where && c.where[0]) ? ` in ${c.where[0].replace(/ · /g, ', ')}` : '';
+  return `We have ${copies}${where}!`;
+}
+function pictureFor(name) {
+  const list = Object.values(D.cards).filter(c => c.name === name || c.name.startsWith(name + ' '));
+  const owned = list.filter(c => c.qty > 0 && c.img);
+  const pick = (owned[0] || list.find(c => c.img) || {});
+  return pick.img || '';
+}
+const FILTER_KEY = 'fentonSearchFilters';
+function loadFilters() {
+  try { return JSON.parse(localStorage.getItem(FILTER_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveFilters(f) { try { localStorage.setItem(FILTER_KEY, JSON.stringify(f)); } catch (e) {} }
+function activeFilterCount(f) {
+  return ['set','rarity','binder','dupes','wish'].filter(k => f && f[k]).length;
+}
+function cardBinderNames(c) {
+  return (c.where || []).map(w => String(w).split(' · ')[0]);
+}
+
 function setTitle(t, back = true) { $title.textContent = t; $back.hidden = !back; document.title = t + ' · Our Pokémon'; }
 
 /* ---------- pages ---------- */
@@ -181,6 +231,16 @@ function cardsPage() {
     <a class="tile yellow" href="#/wish"><span class="em">🛒</span>Wishlist<span class="sub">${t.wish_count} to find</span></a>
     <a class="tile blue" href="#/search"><span class="em">🔍</span>Find a card<span class="sub">search by name</span></a>
     <a class="tile red" href="#/opened"><span class="em">📦</span>Opened<span class="sub">${t.packs} packs</span></a></div>`;
+  $app.insertAdjacentHTML('afterbegin', `<div class="chip-row" aria-label="Quick filters">
+    <a class="chip" href="#/search" data-go="set">Set</a><a class="chip" href="#/search" data-go="rarity">Rarity</a><a class="chip" href="#/search" data-go="binder">Binder</a>
+    <a class="chip" href="#/search" data-go="dupes">Duplicates</a><a class="chip" href="#/search" data-go="wish">Wishlist</a></div>`);
+  $app.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => {
+    const f = loadFilters();
+    const go = a.dataset.go;
+    if (go === 'dupes' || go === 'wish') f[go] = true;
+    else f.open = go;
+    saveFilters(f);
+  }));
   loadAnalytics().then(A => A && A.mountBinders(D)).catch(() => {});
 }
 function musicPage() {
@@ -678,18 +738,61 @@ function opened() {
 
 function search(q) {
   setTitle('🔍 Find a card');
+  const saved = loadFilters();
+  let filters = {set: saved.set || '', rarity: saved.rarity || '', binder: saved.binder || '', dupes: !!saved.dupes, wish: !!saved.wish};
+  let panel = '';
+  const sets = [...new Set(Object.values(D.cards).map(c => c.set).filter(Boolean))].sort();
+  const rarities = [...new Set(Object.values(D.cards).map(c => c.rarity).filter(Boolean))].sort();
+  const binders = D.binders.map(b => b.name);
   $app.innerHTML = `<input type="search" id="q" placeholder="Type a Pokémon name…" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(q || '')}">
-  <div class="seg" style="margin-top:14px"><button data-f="all" class="on">All</button><button data-f="have">✅ Have</button><button data-f="need">❔ Need</button></div>
+  <div class="chip-row" id="chips"></div>
+  <div class="chip-panel" id="chipPanel" hidden></div>
+  <div class="seg" style="margin-top:8px"><button data-f="all" class="on">All</button><button data-f="have">✅ Have</button><button data-f="need">❔ Need</button></div>
   <div id="res"></div>`;
   const $q = document.getElementById('q'), $r = document.getElementById('res'); let f = 'all';
+  const paintChips = () => {
+    const n = activeFilterCount(filters);
+    const chip = (id, label, on) => `<button type="button" class="chip${on ? ' on' : ''}" data-chip="${id}">${label}</button>`;
+    document.getElementById('chips').innerHTML =
+      chip('set', 'Set' + (filters.set ? ' · ' + esc(filters.set) : ''), !!filters.set) +
+      chip('rarity', 'Rarity' + (filters.rarity ? ' · ' + esc(filters.rarity) : ''), !!filters.rarity) +
+      chip('binder', 'Binder' + (filters.binder ? ' · ' + esc(filters.binder) : ''), !!filters.binder) +
+      chip('dupes', 'Duplicates', filters.dupes) +
+      chip('wish', 'Wishlist', filters.wish) +
+      (n ? `<button type="button" class="chip" data-chip="clear">Clear<span class="chip-badge">${n}</span></button>` : '');
+  };
+  const showPanel = kind => {
+    const box = document.getElementById('chipPanel');
+    const opts = kind === 'set' ? sets : kind === 'rarity' ? rarities : binders;
+    const cur = filters[kind];
+    box.hidden = false;
+    box.innerHTML = opts.map(o => `<button type="button" class="chip${o === cur ? ' on' : ''}" data-pick="${esc(o)}">${esc(o)}</button>`).join('');
+    box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+      filters[kind] = filters[kind] === b.dataset.pick ? '' : b.dataset.pick;
+      saveFilters(filters); box.hidden = true; paintChips(); run();
+    });
+  };
   const run = () => {
     const s = $q.value.trim().toLowerCase();
     let list = Object.values(D.cards);
     if (s) list = list.filter(c => (c.name + ' ' + c.num + ' ' + c.set + ' ' + c.code + ' ' + (c.rarity || '')).toLowerCase().includes(s));
     if (f !== 'all') list = list.filter(c => f === 'have' ? c.qty > 0 : c.qty === 0);
-    if (!s && f === 'all') { $r.innerHTML = `<div class="empty-msg">⬆️ Type a name like <b>Pikachu</b></div>
-      <div class="grid">${['Pikachu', 'Charizard', 'Mew', 'Eevee', 'Gengar', 'Lucario'].map(n => `<button class="btn white" data-q="${n}" style="font-size:16px;padding:6px">${n}</button>`).join('')}</div>`;
-      $r.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { $q.value = b.dataset.q; run(); }); return; }
+    if (filters.set) list = list.filter(c => c.set === filters.set);
+    if (filters.rarity) list = list.filter(c => c.rarity === filters.rarity);
+    if (filters.binder) list = list.filter(c => cardBinderNames(c).includes(filters.binder));
+    if (filters.dupes) list = list.filter(c => c.qty > 1);
+    if (filters.wish) list = list.filter(c => (D.wishlist || []).includes(c.id));
+    const filtered = activeFilterCount(filters) > 0;
+    if (!s && f === 'all' && !filtered) {
+      const names = ['Pikachu', 'Charizard', 'Mew', 'Eevee', 'Gengar', 'Lucario'];
+      $r.innerHTML = `<div class="empty-msg">⬆️ Tap a picture or type a name</div>
+      <div class="pic-tiles">${names.map(n => {
+        const img = pictureFor(n);
+        return `<button type="button" class="pic-tile" data-q="${n}" aria-label="${n}">${img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : '<span>🃏</span>'}<span>${n}</span></button>`;
+      }).join('')}</div>`;
+      $r.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { speakText(b.dataset.q); $q.value = b.dataset.q; run(); });
+      return;
+    }
     list.sort((a, b) => (b.qty > 0) - (a.qty > 0) || (b.price || 0) - (a.price || 0));
     $r.innerHTML = list.length ? `<p class="muted" style="font-weight:800">${list.length} found</p><div class="grid">${list.slice(0, 90).map(c => cell(c.id, {showQty: true})).join('')}</div>`
       : `<div class="empty-msg">😮 No cards found</div>`;
@@ -697,7 +800,66 @@ function search(q) {
   };
   $q.oninput = run;
   $app.querySelectorAll('.seg button').forEach(b => b.onclick = () => { f = b.dataset.f; $app.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); run(); });
-  run(); if (!q) setTimeout(() => $q.focus(), 50);
+  document.getElementById('chips').onclick = e => {
+    const b = e.target.closest('[data-chip]'); if (!b) return;
+    const id = b.dataset.chip;
+    if (id === 'clear') { filters = {set:'', rarity:'', binder:'', dupes:false, wish:false}; saveFilters(filters); document.getElementById('chipPanel').hidden = true; paintChips(); run(); return; }
+    if (id === 'dupes' || id === 'wish') { filters[id] = !filters[id]; saveFilters(filters); paintChips(); run(); return; }
+    panel = panel === id ? '' : id;
+    if (!panel) { document.getElementById('chipPanel').hidden = true; return; }
+    showPanel(id);
+  };
+  paintChips();
+  if (filters.open) { const open = filters.open; delete filters.open; saveFilters(filters); if (['set','rarity','binder'].includes(open)) showPanel(open); }
+  run();
+  if (!q && !activeFilterCount(filters)) setTimeout(() => $q.focus(), 50);
+}
+
+function comparePage(a, b) {
+  setTitle('⚖️ Compare');
+  const ids = Object.values(D.cards).slice().sort((x, y) => x.name.localeCompare(y.name) || String(x.num).localeCompare(String(y.num)));
+  const opt = (sel) => `<option value="">Pick a card</option>` + ids.map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)} · ${esc(c.set)} #${esc(c.num)}</option>`).join('');
+  const side = (id, slot) => {
+    const c = id && D.cards[id];
+    if (!c) return `<div class="cmp-card"><label>Card ${slot}</label><select class="cmp-pick" data-slot="${slot}">${opt('')}</select><p class="muted" style="font-weight:800">Choose a card to compare.</p></div>`;
+    const ch = c.chg == null ? '—' : `${c.chg > 0 ? '+' : c.chg < 0 ? '−' : ''}${money(Math.abs(c.chg))}`;
+    return `<div class="cmp-card">
+      <select class="cmp-pick" data-slot="${slot}">${opt(id)}</select>
+      <img src="${esc(c.big || c.img)}" alt="${esc(c.name)}" referrerpolicy="no-referrer">
+      <h3>${esc(c.name)}</h3>
+      <div class="cmp-stat">${esc(c.set)} · #${esc(c.num)}</div>
+      <div class="cmp-stat">💰 ${money(c.price)}</div>
+      <div class="cmp-stat">📈 30-day ${ch}${c.pct == null ? '' : ` (${pct(c.pct)})`}</div>
+      <div class="cmp-stat">🃏 Copies: ${c.qty || 0}</div>
+      <div class="cmp-stat">🏅 PSA 10: ${c.psa != null ? money0(c.psa) : '—'}</div>
+      <div class="cmp-stat">${c.verdict ? VERD[c.verdict] : 'No grading verdict'}</div>
+    </div>`;
+  };
+  $app.innerHTML = `<h1>Compare two cards</h1><div class="cmp-grid">${side(a, 'a')}${side(b, 'b')}</div>
+    <div class="cmp-chart" id="cmpChart"></div>`;
+  $app.querySelectorAll('.cmp-pick').forEach(sel => sel.onchange = () => {
+    const na = $app.querySelector('[data-slot="a"]').value;
+    const nb = $app.querySelector('[data-slot="b"]').value;
+    location.hash = '#/compare/' + encodeURIComponent(na) + '/' + encodeURIComponent(nb);
+  });
+  loadPriceHistory().then(() => drawCompare(a, b)).catch(() => {});
+}
+function drawCompare(a, b) {
+  const box = document.getElementById('cmpChart');
+  if (!box) return;
+  const series = [a, b].filter(id => id && D.cards[id]).map(id => ({id, pts: cardHist(id), name: D.cards[id].name}));
+  if (!series.length || series.every(s => s.pts.length < 2)) { box.innerHTML = '<p class="note">No price history yet for these cards.</p>'; return; }
+  const W = 360, H = 180, P = 16;
+  const all = series.flatMap(s => s.pts.map(p => p[1]));
+  const mn = Math.min(...all), mx = Math.max(...all), rg = (mx - mn) || 1;
+  const colors = ['#e3350d', '#2a75bb'];
+  const lines = series.map((s, si) => {
+    if (s.pts.length < 2) return '';
+    const pts = s.pts.map((p, i) => `${(P + i * (W - 2 * P) / (s.pts.length - 1)).toFixed(1)},${(P + (H - 2 * P) * (1 - (p[1] - mn) / rg)).toFixed(1)}`).join(' ');
+    return `<polyline points="${pts}" fill="none" stroke="${colors[si]}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }).join('');
+  box.innerHTML = `<h2>100-day prices</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:#fff;border:4px solid var(--ink);border-radius:18px" role="img" aria-label="Price comparison">${lines}</svg>
+    <p style="font-weight:800">${series.map((s, i) => `<span style="color:${colors[i]}">● ${esc(s.name)}</span>`).join(' · ')}</p>`;
 }
 
 /* ---------- card detail ---------- */
@@ -744,9 +906,18 @@ function openCardNow(id) {
       ${c.where.length ? `<div class="stat wide"><div class="k">📍 Where it is</div><div style="font-weight:800;font-size:16px">${c.where.map(esc).join('<br>')}</div></div>` : ''}
     </div>
     ${c.url ? `<a class="btn red block" href="${esc(c.url)}" target="_blank" rel="noopener">🛒 See on TCGplayer</a>` : ''}
+    <button class="btn white block speak-btn" type="button" id="speakCard">🔊 Hear this card</button>
+    <button class="btn white block compare-btn" type="button" id="compareCard">⚖️ Compare with another card</button>
     <button class="btn white block close2" style="margin-top:12px">👍 Done</button></div>`;
   lockScroll(); $modal.hidden = false; $modal.scrollTop = 0;
   $modal.querySelectorAll('.close,.close2').forEach(b => b.onclick = closeCard);
+  const speakBtn = document.getElementById('speakCard');
+  if (speakBtn) speakBtn.onclick = () => {
+    const ok = speakText(`${c.name}, from ${c.set}. ${ownedLine(c)}`);
+    if (!ok) speakBtn.textContent = '🔇 Voice is not available on this device';
+  };
+  const cmpBtn = document.getElementById('compareCard');
+  if (cmpBtn) cmpBtn.onclick = () => { closeCard(true); location.hash = '#/compare/' + encodeURIComponent(id); };
   history.pushState({modal: 1}, '');
   mountCardTicker(id);
   loadAnalytics().then(A => A && A.mountCard(id)).catch(() => {});
@@ -872,6 +1043,7 @@ function renderRoute(p) {
   document.body.classList.toggle('game-mode', p[0] === 'games');
   document.body.classList.toggle('pre-mode', !!masterBySlug(p[0]) || !!masterSummary(p[0]));
   document.body.classList.toggle('guide-mode', p[0] === 'guide' || p[0] === 'guides');
+  updateBottomNav(p[0]);
   if (window.FentonGames) window.FentonGames.stop();
   switch (p[0]) {
     case 'games': setTitle(p[1] === 'memory' ? 'Memory Match' : p[1] === 'who' ? "Who's That Pokémon?" : p[1] === 'tcg' ? 'Card Battle School' : p[1] === 'trivia' ? 'Pokémon Trivia' : p[1] === 'math' ? 'Pokémon Math' : 'Game Time'); return window.FentonGames ? window.FentonGames.render($app, D, p[1]) : home();
@@ -897,6 +1069,7 @@ function renderRoute(p) {
     case 'grading': return grading();
     case 'opened': return opened();
     case 'search': return search(decodeURIComponent(p[1] || ''));
+    case 'compare': return comparePage(decodeURIComponent(p[1] || ''), decodeURIComponent(p[2] || ''));
     case 'card': home(); return openCard(decodeURIComponent(p[1] || ''));
     default:
       if (masterSummary(p[0])) return masterBinder(masterBySlug(p[0]), +p[1] || 1);

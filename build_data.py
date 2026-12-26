@@ -257,7 +257,7 @@ def build_pulls(rows, cards):
             value += (price or 0) * qty
             if top is None or (price or 0) > (top[1] or 0):
                 top = (r.get('name') or '', price or 0, cid)
-            if re.search(r'was on (the )?wishlist', r.get('note') or '', re.I):
+            if re.search(r'wishlist hit|was on (the )?wishlist', r.get('note') or '', re.I):
                 wish += 1
         label = f'Christmas Pull {n}' if n >= 35 else f'Pull {n}'
         pulls.append(dict(

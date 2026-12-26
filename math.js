@@ -342,6 +342,101 @@ function trainerEnd(right, stars) {
   try { if (stars >= 7 && T.recordWin) T.recordWin(S.who, 'math', {champion: champ}); else if (champ && T.award) T.award(S.who, 'math'); } catch (e) {}
 }
 
+
+let COL = null;
+function moneyTxt(v) { return '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+function collectionQuestions(D) {
+  const t = D.totals || {};
+  const parts = ['30th Celebration', 'Classic Collection'].map(n => (D.sets || []).find(s => s.name === n)).filter(Boolean);
+  const have = parts.reduce((a, s) => a + s.have, 0), size = parts.reduce((a, s) => a + s.size, 0);
+  const left = Math.max(0, size - have);
+  const main = (D.sets || []).find(s => s.name === '30th Celebration');
+  const mainMissing = main ? Math.max(0, main.size - main.have) : 0;
+  const mainCost = main && main.to_finish != null ? main.to_finish : 0;
+  const extras = Math.max(0, (t.cards || 0) - (t.different || 0));
+  const zard = Object.values(D.cards || {}).find(c => c.name === 'Charizard' && c.price != null);
+  const zardTwo = zard ? Math.round(zard.price * 2 * 100) / 100 : 0;
+  const qs = [];
+  const choice = (ans, spread) => {
+    const set = new Set([ans]);
+    for (const d of spread) { const v = Math.round((ans + d) * 100) / 100; if (v >= 0) set.add(v); if (set.size >= 4) break; }
+    return [...set].sort(() => Math.random() - 0.5).map(v => ({v: String(v), html: String(v), label: String(v)}));
+  };
+  qs.push({
+    text: `How many more cards to finish the 30th Master Set? We have ${have} of ${size}.`,
+    say: `How many more cards to finish the 30th Master Set? We have ${have} of ${size}.`,
+    ans: String(left), opts: choice(left, [1, -1, 2, 3]),
+    right: `${left} more! ${have} + ${left} = ${size}.`, wrong: `It is ${left}. ${size} − ${have} = ${left}.`,
+    href: '#/30th-celebration/1', link: 'Open the 30th master binder'
+  });
+  if (zard) qs.push({
+    text: `How much are two Charizards worth? One is ${moneyTxt(zard.price)}.`,
+    say: `How much are two Charizards worth? One is ${moneyTxt(zard.price)}.`,
+    ans: String(zardTwo), opts: choice(zardTwo, [zard.price, -zard.price, 10, -10]).map(o => ({...o, html: moneyTxt(o.v), label: moneyTxt(o.v)})),
+    right: `Two Charizards are ${moneyTxt(zardTwo)}.`, wrong: `Two Charizards are ${moneyTxt(zardTwo)}.`,
+    href: '#/card/' + encodeURIComponent(zard.id), link: 'See Charizard'
+  });
+  qs.push({
+    text: `How many extra copies do we have? We have ${t.cards} cards and ${t.different} different cards.`,
+    say: `How many extra copies do we have? We have ${t.cards} cards and ${t.different} different cards.`,
+    ans: String(extras), opts: choice(extras, [10, -10, 25, -25]),
+    right: `${extras} extra copies. ${t.cards} − ${t.different} = ${extras}.`, wrong: `It is ${extras}. ${t.cards} − ${t.different} = ${extras}.`,
+    href: '#/binder/1/1', link: 'Open the extras binder'
+  });
+  qs.push({
+    text: `How much do the ${mainMissing} missing Main Set cards cost together?`,
+    say: `How much do the ${mainMissing} missing Main Set cards cost together?`,
+    ans: String(mainCost), opts: choice(mainCost, [5, -5, 10, 2]).map(o => ({...o, html: moneyTxt(o.v), label: moneyTxt(o.v)})),
+    right: `Together they cost ${moneyTxt(mainCost)}.`, wrong: `Together they cost ${moneyTxt(mainCost)}.`,
+    href: '#/wish', link: 'See the wishlist'
+  });
+  qs.push({
+    text: `How many wishlist cards are left?`,
+    say: 'How many wishlist cards are left?',
+    ans: String(t.wish_count || 0), opts: choice(t.wish_count || 0, [1, -1, 2, 3]),
+    right: `${t.wish_count} cards left, about ${moneyTxt(t.wish_cost)}.`, wrong: `${t.wish_count} cards left.`,
+    href: '#/wish', link: 'Open the wishlist'
+  });
+  return qs;
+}
+function startCollectionMath() {
+  K().clearTimers(); K().SFX.match(); closeOverlays();
+  const go = D => {
+    COL = {qs: collectionQuestions(D), i: 0, stars: 0};
+    showCollection();
+  };
+  if (window.__siteData) return go(window.__siteData);
+  fetch('data.json', {cache: 'no-cache'}).then(r => r.json()).then(d => { window.__siteData = d; go(d); }).catch(() => picker());
+}
+function showCollection() {
+  const q = COL.qs[COL.i % COL.qs.length];
+  COL.q = q; COL.answered = false;
+  K().frame('Collection Math', `<div class="mt big" id="mt">
+      <div class="mt-q"><div class="mt-bubble"><button class="fg-icon mt-hear" id="mtHear" aria-label="Hear it again">🔊</button>
+          <div class="mt-text">${q.text}</div></div></div>
+      <div class="mt-ans"><div class="mt-opts n${q.opts.length}" id="mtOpts">${q.opts.map(o => `<button class="mt-opt" data-v="${o.v}" aria-label="${o.label}">${o.html}</button>`).join('')}</div></div>
+      <div class="mt-nextrow"><div class="mt-after" id="mtAfter"></div><button class="btn red mt-next" id="mtNext">Next ▶</button></div>
+    </div>`, `<div class="fg-starbox" aria-label="${COL.stars} stars"><span>⭐</span><b>${COL.stars}</b></div>`);
+  document.getElementById('mtHear').onclick = () => speak([[q.say, 'replay']]);
+  document.getElementById('mtOpts').addEventListener('click', e => { const b = e.target.closest('.mt-opt'); if (b) answerCollection(b.dataset.v, b); });
+  document.getElementById('mtNext').onclick = () => { COL.i++; showCollection(); };
+  speak([[q.say, 'line']]);
+}
+function answerCollection(v, btn) {
+  if (COL.answered) return;
+  COL.answered = true;
+  const q = COL.q, right = String(v) === String(q.ans);
+  const all = [...document.querySelectorAll('.mt-opt')];
+  const good = all.find(o => o.dataset.v === String(q.ans));
+  if (right) { COL.stars++; btn.classList.add('right'); all.forEach(o => { if (o !== btn) o.classList.add('gone'); }); }
+  else { btn.classList.add('wrong'); if (good) good.classList.add('right', 'show'); }
+  const after = document.getElementById('mtAfter');
+  const link = right && q.href ? ` <a class="btn white" href="${q.href}">${q.link}</a>` : '';
+  if (after) after.innerHTML = `<span>${right ? '✅ ' + q.right : '💡 ' + q.wrong}</span>${link}`;
+  K().SFX[right ? 'match' : 'aww']();
+}
+
+
 /* ---------- screens ---------- */
 function picker(quiet) {
   K().clearTimers(); S = null; closeOverlays();
@@ -354,8 +449,14 @@ function picker(quiet) {
   K().frame('Pokémon Math', `<div class="mt-pick">
       <div class="mt-title"><span class="fg-bounce">🔢</span> Pokémon Math! <span class="fg-bounce d2">⭐</span></div>
       <div class="mt-hello">Who's playing?</div>
-      <div class="mt-players">${tile('little')}${tile('big')}${tile('champ')}</div></div>`, '<div class="mt-barfill"></div>');
+      <div class="mt-players">${tile('little')}${tile('big')}${tile('champ')}</div>
+      <button class="mt-player big" id="mtCollection" type="button" aria-label="Collection Math">
+        <span class="mt-pava"><img src="${ART('tcg-714372')}" alt="" draggable="false"></span>
+        <span class="mt-ptext"><span class="mt-pname">🔥 Collection Math</span><span class="mt-psub">Ace Trainer · real numbers from our collection</span></span>
+      </button></div></div>`, '<div class="mt-barfill"></div>');
   document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => begin(b.dataset.mode));
+  const cm = document.getElementById('mtCollection');
+  if (cm) cm.onclick = () => startCollectionMath();
   if (!quiet && talk() !== 'quiet') speak([[`Pokémon Math! Who's playing? ${kid('little')} is the Star Trainer. ${kid('big')} is the Ace Trainer. Mewtwo is the Champion!`, 'line']]);
 }
 function begin(mode) {
@@ -526,6 +627,7 @@ function render() { picker(); }
   const FG = window.FentonGames; if (!FG || FG._mathHook) return; FG._mathHook = true;
   const orig = FG.render;
   FG.render = (app, data, sub) => {
+    if (data) window.__siteData = data;
     const r = orig(app, data, sub);
     if (sub === 'math' && !app.querySelector('.mt-pick, .mt')) render();          // older games.js showed its menu: draw Math instead
     if (!sub && !app.querySelector('a[href="#/games/math"]')) {                     // older menu: add a Math tile
