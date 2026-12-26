@@ -1,5 +1,5 @@
 // Offline support: app shell stale-while-revalidate, data network-first, pictures cache-first. Game pictures cache on first use.
-const VERSION = 'v79-speed-2026-12-25';
+const VERSION = 'v80-analytics-2026-12-25';
 const SHELL = 'shell-' + VERSION, DATA = 'data-' + VERSION, IMGS = 'imgs-v1', GAMES = 'games-v5';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'set-guides.js', 'trainer-dex.js', 'trainer.js', 'manifest.webmanifest', 'christmas.css', 'christmas.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   const file = url.pathname.split('/').pop();
-  if (file === 'data.json' || file === 'price_history.json' || /^master_[a-z0-9]+\.json$/.test(file)) {   // data: network first, offline fallback
+  if (file === 'data.json' || file === 'price_history.json' || file === 'psa_history.json' || /^master_[a-z0-9]+\.json$/.test(file)) {   // data: network first, offline fallback
     e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(DATA).then(c => c.put(file, copy)); return res; })
       .catch(() => caches.open(DATA).then(c => c.match(file))));
     return;

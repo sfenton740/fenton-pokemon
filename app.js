@@ -47,6 +47,17 @@ function loadGames() {
   }
   return gamesPromise;
 }
+
+let analyticsPromise = null;
+function loadAnalytics() {
+  if (window.FentonAnalytics) return Promise.resolve(window.FentonAnalytics);
+  if (!analyticsPromise) {
+    analyticsPromise = loadStyle('analytics.css').then(() => loadScript('analytics.js')).then(() => window.FentonAnalytics)
+      .catch(err => { analyticsPromise = null; throw err; });
+  }
+  return analyticsPromise;
+}
+
 function loadPriceHistory() {
   if (PH) return Promise.resolve(PH);
   if (!phPromise) {
@@ -130,6 +141,12 @@ function home() {
       <span class="bar big"><span style="width:${Math.max(2, ms.pc)}%"></span></span><span class="msub">${ms.have} of ${ms.size}${ms.have >= ms.size ? ' · 🎉 complete!' : ` · ${ms.size - ms.have} to go`}</span></a>` : ''}
   </div>
   ${TR ? TR.homeHTML() : ''}
+  <div class="home-kpis" aria-label="Collection snapshot">
+    <a href="#/value"><span>🕙 30-day change</span><b>${(t.value - t.value_30d) >= 0 ? '+' : '−'}${money(Math.abs(t.value - t.value_30d))}</b></a>
+    <a href="#/30th-celebration/1"><span>⭐ 30th Master Set</span><b>${ms ? `${ms.have}/${ms.size}` : ''}</b></a>
+    <a href="#/binder/1/1"><span>👯 Extras</span><b>${money(t.extras_value)}</b></a>
+    <a href="#/wish"><span>🛒 Wishlist left</span><b>${t.wish_count} · ${money(t.wish_cost)}</b></a>
+  </div>
   <div class="h-tiles">
     <a class="h-tile games" href="#/games"><span class="h-ico">🎮</span><span class="h-txt"><b>Games</b><span>Memory · Who's That · Card School · Trivia · Math</span></span><span class="h-pics" aria-hidden="true">${pics}</span></a>
     <a class="h-tile cards" href="#/cards"><span class="h-ico">📒</span><span class="h-txt"><b>Our Cards</b><span>${t.cards} cards · binders</span></span></a>
@@ -164,6 +181,7 @@ function cardsPage() {
     <a class="tile yellow" href="#/wish"><span class="em">🛒</span>Wishlist<span class="sub">${t.wish_count} to find</span></a>
     <a class="tile blue" href="#/search"><span class="em">🔍</span>Find a card<span class="sub">search by name</span></a>
     <a class="tile red" href="#/opened"><span class="em">📦</span>Opened<span class="sub">${t.packs} packs</span></a></div>`;
+  loadAnalytics().then(A => A && A.mountBinders(D)).catch(() => {});
 }
 function musicPage() {
   setTitle('🎵 Music');
@@ -376,6 +394,7 @@ function value() {
     bindTicker(box,()=>pts,{h:150,w:360});
     document.querySelectorAll('#valRanges [data-range]').forEach(b=>{ b.classList.toggle('on',b.dataset.range===range); b.onclick=()=>{range=b.dataset.range;render();}; });
   }; render(); })();
+  loadAnalytics().then(A => A && A.mountValue(D)).catch(() => {});
 }
 
 
@@ -627,6 +646,7 @@ function movers(tab) {
   ${list.length ? `<div class="list">${rows}</div>` : '<div class="empty-msg">Nothing yet</div>'}`;
   $app.querySelectorAll('.seg button').forEach(b => b.onclick = () => { location.hash = `#/movers/${b.dataset.t}`; });
   $app.querySelectorAll('.mv-sort button').forEach(b => b.onclick = () => { setMoveMode(b.dataset.m); movers(tab); });
+  Promise.all([loadAnalytics(), loadPriceHistory()]).then(([A, PH]) => A && A.mountMovers(D, PH)).catch(() => {});
 }
 
 function grading() {
@@ -642,6 +662,7 @@ function grading() {
   <div class="list">${own.map(c => row(c.id, `<span class="${c.gain > 0 ? 'up' : 'down'}">${c.gain > 0 ? '+' : ''}${money0(c.gain)}</span><div class="sm">${VERD[c.verdict].split(' ')[0]}</div>`,
      `<div class="sm">Card ${money(c.price)} · PSA 10 ${money0(c.psa)}</div><div class="sm">${VERD[c.verdict]} · ${c.psa_sales} sale${c.psa_sales === 1 ? '' : 's'}</div>`)).join('')}</div>
   <p class="foot">${own.length} of our cards have real PSA 10 sales (PriceCharting, ${esc(fmtDate(own[0]?.psa_asof))}). Others: no PSA 10 sales yet.</p>`;
+  loadAnalytics().then(A => A && A.mountGrading(D)).catch(() => {});
 }
 
 function opened() {
@@ -664,7 +685,7 @@ function search(q) {
   const run = () => {
     const s = $q.value.trim().toLowerCase();
     let list = Object.values(D.cards);
-    if (s) list = list.filter(c => (c.name + ' ' + c.num + ' ' + c.set + ' ' + c.code).toLowerCase().includes(s));
+    if (s) list = list.filter(c => (c.name + ' ' + c.num + ' ' + c.set + ' ' + c.code + ' ' + (c.rarity || '')).toLowerCase().includes(s));
     if (f !== 'all') list = list.filter(c => f === 'have' ? c.qty > 0 : c.qty === 0);
     if (!s && f === 'all') { $r.innerHTML = `<div class="empty-msg">⬆️ Type a name like <b>Pikachu</b></div>
       <div class="grid">${['Pikachu', 'Charizard', 'Mew', 'Eevee', 'Gengar', 'Lucario'].map(n => `<button class="btn white" data-q="${n}" style="font-size:16px;padding:6px">${n}</button>`).join('')}</div>`;
@@ -728,6 +749,7 @@ function openCardNow(id) {
   $modal.querySelectorAll('.close,.close2').forEach(b => b.onclick = closeCard);
   history.pushState({modal: 1}, '');
   mountCardTicker(id);
+  loadAnalytics().then(A => A && A.mountCard(id)).catch(() => {});
 }
 function closeCard(fromPop) {
   if ($modal.hidden) return;

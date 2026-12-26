@@ -58,7 +58,7 @@ New cards and new binder pages need no cache change. They come in through collec
 ```bash
 cd /workspace/site
 python3 build_data.py --check                     # rewrites data.json from collection.json + price_history
-python3 /workspace/collection/daily_refresh.py publish "Prices $(date +%F)"   # stages data.json, price_history.json, master_*.json only; never sheet_cache/settings.json
+python3 /workspace/collection/daily_refresh.py publish "Prices $(date +%F)"   # stages data.json, price_history.json, psa_history.json, master_*.json only; never sheet_cache/settings.json
 ```
 Cloudflare Pages instead of GitHub:  `npx wrangler pages deploy /workspace/site --project-name fenton-pokemon --branch main`
 

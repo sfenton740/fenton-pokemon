@@ -365,3 +365,9 @@ body.pre-mode main{max-width:1100px}
 .tr-next.mini .tr-nt{font-size:18px}
 .tr-nleft{font-size:18px;font-weight:800;color:#555}
 .tr-hmid .tr-next b,.tr-next .tr-nt b{white-space:normal;overflow:visible;font-size:inherit}
+
+.home-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}
+.home-kpis a{display:flex;flex-direction:column;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 10px;color:var(--ink);text-decoration:none;font-weight:900;min-width:0}
+.home-kpis span{font-size:13px;font-weight:800;color:#555}
+.home-kpis b{font-size:20px;overflow-wrap:anywhere}
+@media (min-width:900px){.home-kpis{grid-template-columns:repeat(4,1fr)}}

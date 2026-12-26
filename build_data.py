@@ -212,6 +212,94 @@ def compact_master(M):
     M['compact'] = 1
     return M
 
+
+def build_pulls(rows, cards):
+    groups = {}
+    for r in rows:
+        pf = r.get('photo_file') or ''
+        note = r.get('note') or ''
+        m = re.search(r'pull(\d+)', pf, re.I) or re.search(r'\bPull\s+(\d+)\b', note)
+        if not m:
+            continue
+        n = int(m.group(1))
+        groups.setdefault(n, []).append(r)
+    pulls = []
+    months = dict(Jan=1, Feb=2, Mar=3, Apr=4, May=5, Jun=6, Jul=7, Aug=8, Sep=9, Oct=10, Nov=11, Dec=12)
+    for n, rs in groups.items():
+        date = None
+        for r in rs:
+            dm = re.search(r'(20\d{6})', r.get('photo_file') or '')
+            if dm:
+                raw = dm.group(1)
+                date = f'{raw[:4]}-{raw[4:6]}-{raw[6:]}'
+                break
+        if not date:
+            for r in rs:
+                dm = re.search(r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),\s+(20\d\d)', r.get('note') or '')
+                if dm:
+                    date = f"{dm.group(3)}-{months[dm.group(1)]:02d}-{int(dm.group(2)):02d}"
+                    break
+        cards_added = 0
+        value = 0.0
+        top = None
+        wish = 0
+        for r in rs:
+            qty = r.get('owned_qty') or 0
+            if qty <= 0:
+                continue
+            cid = r.get('card_id')
+            price = None
+            if cid in cards and cards[cid].get('price') is not None:
+                price = cards[cid]['price']
+            elif r.get('market_price') not in (None, ''):
+                price = num(r.get('market_price'))
+            cards_added += qty
+            value += (price or 0) * qty
+            if top is None or (price or 0) > (top[1] or 0):
+                top = (r.get('name') or '', price or 0, cid)
+            if re.search(r'was on (the )?wishlist', r.get('note') or '', re.I):
+                wish += 1
+        label = f'Christmas Pull {n}' if n >= 35 else f'Pull {n}'
+        pulls.append(dict(
+            n=n, label=label, date=date, cards=cards_added, value=round(value, 2),
+            top=(top[0] if top else ''), top_price=round(top[1], 2) if top else None,
+            top_id=(top[2] if top else None), wish=wish, christmas=n >= 35,
+        ))
+    pulls.sort(key=lambda p: p['n'], reverse=True)
+    return pulls
+
+def build_psa_history():
+    folder = '/workspace/collection/psa_history'
+    series = {}
+    dates = []
+    for path in sorted(glob.glob(os.path.join(folder, '*.csv'))):
+        day = os.path.splitext(os.path.basename(path))[0]
+        if not re.match(r'20\d\d-\d\d-\d\d$', day):
+            continue
+        dates.append(day)
+        with open(path, newline='') as fh:
+            for row in csv.DictReader(fh):
+                cid = row.get('card_id')
+                price = num(row.get('psa10_price'))
+                if not cid or price is None:
+                    continue
+                series.setdefault(cid, []).append([day, round(price, 2)])
+    return dict(dates=dates, cards=series)
+
+def wishlist_pockets(binders, wishlist):
+    found = {}
+    for bi, b in enumerate(binders or []):
+        for pi, pg in enumerate(b.get('pages') or [], 1):
+            for si, slot in enumerate(pg or [], 1):
+                if slot and slot.get('id') in wishlist and slot.get('id') not in found:
+                    found[slot['id']] = dict(binder=bi, page=pi, pocket=si)
+    out = []
+    for cid in wishlist:
+        item = dict(id=cid)
+        item.update(found.get(cid) or {})
+        out.append(item)
+    return out
+
 def write_split(out, ph, dates):
     """Core data.json without price history or master layouts, plus lazy files."""
     masters = []
@@ -226,6 +314,7 @@ def write_split(out, ph, dates):
     out['masters'] = masters
     _dump('data.json', out)
     _dump('price_history.json', dict(dates=dates, ph=ph))
+    _dump('psa_history.json', build_psa_history())
 
 def check_split(card_count):
     core = json.load(open(os.path.join(SITE, 'data.json')))
@@ -238,6 +327,10 @@ def check_split(card_count):
     hist = json.load(open(os.path.join(SITE, 'price_history.json')))
     assert hist.get('dates') == core.get('dates')
     assert isinstance(hist.get('ph'), dict) and hist['ph']
+    psa = json.load(open(os.path.join(SITE, 'psa_history.json')))
+    assert isinstance(psa.get('cards'), dict) and psa['cards']
+    assert isinstance(core.get('pulls'), list) and core['pulls']
+    assert core['pulls'][0]['n'] >= core['pulls'][-1]['n']
     for key, field, fname in MASTER_FILES:
         M = json.load(open(os.path.join(SITE, fname)))
         assert M.get('compact') == 1, fname
@@ -431,6 +524,8 @@ def main():
         dates=dates, history=history, ph=ph, master=master, pre_master=pre_master, dlr_master=dlr_master, pbl_master=pbl_master, c30_master=c30_master, binders=binders, sets=sets, wishlist=wishlist,
         opened=[dict(o, img=img(o.get('url'))) for o in opened],
         cards={c['id']: c for c in cl})
+    out['pulls'] = build_pulls(rows, cards)
+    out['wish_pockets'] = wishlist_pockets(binders, wishlist)
     write_split(out, ph, dates)
     t = out['totals']
     print(f"data.json: {len(cl)} cards, value ${t['value']:,.2f} ({t['cards']} cards, {t['different']} different), "
