@@ -131,7 +131,7 @@ function row(id, right, extra = '', rank = '') {
 function updateBottomNav(route) {
   const nav = document.getElementById('bottomNav');
   if (!nav) return;
-  const cards = new Set(['cards','binder','sets','set','wish','guides','guide','opened','prismatic','delta-reign','pitch-black','30th-celebration','compare']);
+  const cards = new Set(['cards','binder','sets','set','wish','guides','guide','opened','prismatic','delta-reign','pitch-black','ascended-heroes','30th-celebration','compare']);
   const value = new Set(['value','movers','grading','top']);
   const games = new Set(['games','music','trainer','collection','leaderboard','tcg','trivia','math']);
   let tab = 'home';
@@ -944,7 +944,7 @@ function guidesIndex() {
   setTitle('📖 Set Guides');
   const G = window.SetGuides && window.SetGuides.all;
   if (!G) return home();
-  const featured = G.filter(g => g.slug === 'prismatic' || g.slug === 'delta-reign' || g.slug === 'pitch-black');
+  const featured = G.filter(g => g.slug === 'prismatic' || g.slug === 'delta-reign' || g.slug === 'pitch-black' || g.slug === 'ascended-heroes');
   const rest = G.filter(g => !featured.includes(g));
   const tile = g => {
     const M = allMasters().find(m => m && m.name === g.setName);
@@ -1057,6 +1057,7 @@ function renderRoute(p) {
     case 'prismatic':
     case 'delta-reign':
     case 'pitch-black':
+    case 'ascended-heroes':
     case '30th-celebration':
       return masterBinder(masterBySlug(p[0]), +p[1] || 1);
     case 'guides': return guidesIndex();

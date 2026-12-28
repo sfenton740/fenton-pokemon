@@ -264,6 +264,12 @@ body.pre-mode main{max-width:1100px}
 .pre-var.rgb{background:#ffd6ea}
 .pre-var.pokeball{background:#ffd0d0}
 .pre-var.master{background:#d4e4ff}
+.pre-var.energy{background:#d9f7c8}
+.pre-var.friendball{background:#ffe0b8}
+.pre-var.loveball{background:#ffd6ea}
+.pre-var.quickball{background:#d6f0ff}
+.pre-var.duskball{background:#e0d6ff}
+.pre-var.rocket{background:#f0d0d0}
 .pre-place{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:var(--yellow);border:3px solid var(--ink);border-radius:10px;padding:4px 4px;margin-top:6px;font-weight:900;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
 .pre-cell.have{background:#eaffea}
 .pre-empty{display:flex;align-items:center;justify-content:center;min-height:150px;padding:10px}

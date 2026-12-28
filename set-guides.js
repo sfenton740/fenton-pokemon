@@ -126,6 +126,47 @@
       team: '⭐ Star Trainer Harper can look for Mega Evolution Pokémon and shiny rainbow frames. 🔥 Ace Trainer Carter can check the PBL stamp and whether a number like 101/084 is a secret rare.'
     },
     {
+      slug: 'ascended-heroes',
+      name: 'Ascended Heroes',
+      setName: 'Ascended Heroes',
+      code: 'ASC',
+      emoji: '🦸',
+      series: 'Mega Evolution',
+      released: 'January 30, 2026',
+      official: 'https://www.pokemon.com/us/pokemon-tcg/mega-evolution-ascended-heroes',
+      short: 'Mega Dragonite ex, Mega Gengar ex, and special reverse holos with Energy symbols, balls, and Team Rocket.',
+      intro: 'Mega Evolution: Ascended Heroes is a big Mega Evolution set. The cards are numbered up to 217, and secret rares keep going to 295. Many Pokémon also come as special reverse holos with an Energy symbol, a ball, or a Team Rocket mark.',
+      unique: [
+        'It is the Mega Evolution set Ascended Heroes. The official English set code is ASC.',
+        'Our master binder lists 295 numbered cards: 001 to 217 in the main set, then secret rares 218 to 295.',
+        'Most non-ex Pokémon have two reverse holos: an Energy Symbol pattern, plus one ball pattern. Team Rocket Pokémon use a Team Rocket reverse instead of a ball.',
+        'The ball patterns are Poké Ball, Friend Ball, Love Ball, Quick Ball, and Dusk Ball. Trainer and Energy cards 180 to 217 have a plain Reverse Holofoil instead.',
+        'Our master binder has 613 pockets: 295 main cards, 38 Reverse Holos, 140 Energy Symbol cards, 34 Poké Ball, 23 Friend Ball, 25 Love Ball, 22 Quick Ball, 26 Dusk Ball, and 10 Team Rocket cards.'
+      ],
+      variants: [
+        { ico: '⬜', name: 'Regular', text: 'The text box is smooth and flat. No Energy symbol, no ball, and no Team Rocket mark.' },
+        { ico: '🌟', name: 'Holofoil', text: 'Rares and special cards often have a shiny frame. The text box stays mostly flat, with no pattern watermark.' },
+        { ico: '✨', name: 'Reverse Holofoil', text: 'Trainer and Energy cards can have a plain sparkly reverse. It is not an Energy Symbol, ball, or Team Rocket pattern.' },
+        { ico: '⚡', name: 'Energy Symbol pattern', text: 'Look for Energy symbols in the reverse-holo pattern on the card.' },
+        { ico: '⚪', name: 'Poké Ball pattern', text: 'Look for a Poké Ball pattern in the reverse holo. A card gets one ball type, not every ball.' },
+        { ico: '💗', name: 'Friend Ball, Love Ball, Quick Ball, Dusk Ball', text: 'Some Pokémon use Friend Ball, Love Ball, Quick Ball, or Dusk Ball instead of a Poké Ball. Match the ball you see.' },
+        { ico: '🚀', name: 'Team Rocket pattern', text: 'Team Rocket Pokémon can have a Team Rocket reverse instead of a ball pattern.' }
+      ],
+      rarity: [
+        'Common is a circle, Uncommon is a diamond, and Rare is a star.',
+        'Numbers 001/217 through 217/217 are the main set. Numbers 218/217 and up are secret rares.',
+        'Secret rares include Illustration Rares, Ultra Rares, Mega Attack Rares, Special Illustration Rares, and Mega Hyper Rares.'
+      ],
+      chase: [
+        'Mega Gengar ex Special Illustration Rare 284/217, and Pikachu ex Special Illustration Rares 276/217 and 277/217.',
+        'Mega Dragonite ex Special Illustration Rare 290/217 and Mega Hyper Rare 295/217, plus Mega Charizard Y ex Mega Hyper Rare 294/217.',
+        "Team Rocket's Mewtwo ex 281/217, N's Zoroark ex 286/217, and Lillie's Clefairy ex 280/217.",
+        'Ball-pattern, Energy Symbol, and Team Rocket reverse holos, which each have their own master-binder pocket.'
+      ],
+      look: LOOK.map((x, i) => i === 0 ? { ...x, text: 'At the bottom of the card, look for the ASC set stamp next to the number.' } : x),
+      team: '⭐ Star Trainer Harper can hunt for Energy symbols, ball patterns, and Team Rocket marks. 🔥 Ace Trainer Carter can check the ASC stamp and whether a number like 276/217 is a secret rare.'
+    },
+    {
       slug: '30c',
       name: '30th Celebration',
       setName: '30th Celebration',

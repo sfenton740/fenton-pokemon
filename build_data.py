@@ -34,6 +34,7 @@ def numkey(n):
 PRE_MASTER = os.path.join(SITE, 'prismatic_master.json')
 DLR_MASTER = os.path.join(SITE, 'delta_reign_master.json')
 PBL_MASTER = os.path.join(SITE, 'pitch_black_master.json')
+ASC_MASTER = os.path.join(SITE, 'ascended_heroes_master.json')
 C30_MASTER = os.path.join(SITE, '30th_celebration_master.json')
 
 def pre_variant_of(row):
@@ -44,6 +45,12 @@ def pre_variant_of(row):
     name = row.get('name') or ''
     nl = name.lower()
     if 'master ball' in nl: return 'master'
+    if 'energy symbol' in nl: return 'energy'
+    if 'friend ball' in nl: return 'friendball'
+    if 'love ball' in nl: return 'loveball'
+    if 'quick ball' in nl: return 'quickball'
+    if 'dusk ball' in nl: return 'duskball'
+    if 'team rocket pattern' in nl or '(team rocket)' in nl: return 'rocket'
     if 'poke ball' in nl or 'poké ball' in nl: return 'pokeball'
     if re.search(r'reverse\s*holo', nl): return 'reverse'
     if re.search(r'\(holofoil\)', nl): return 'holo'
@@ -165,6 +172,7 @@ MASTER_FILES = (
     ('pre', 'pre_master', 'master_pre.json'),
     ('dlr', 'dlr_master', 'master_dlr.json'),
     ('pbl', 'pbl_master', 'master_pbl.json'),
+    ('asc', 'asc_master', 'master_asc.json'),
 )
 
 def _dump(name, obj):
@@ -323,7 +331,7 @@ def check_split(card_count):
         assert field not in core, f'data.json still has {field}'
     assert len(core.get('cards') or {}) >= 1
     assert core['totals']['cards'] == card_count
-    assert isinstance(core.get('masters'), list) and len(core['masters']) == 4
+    assert isinstance(core.get('masters'), list) and len(core['masters']) == 5
     hist = json.load(open(os.path.join(SITE, 'price_history.json')))
     assert hist.get('dates') == core.get('dates')
     assert isinstance(hist.get('ph'), dict) and hist['ph']
@@ -499,6 +507,9 @@ def main():
     pbl_master = build_set_master(rows, PBL_MASTER, {'PBL', 'ME05'}, ('pitch black',),
         dict(name='Pitch Black', emoji='🌑', slug='pitch-black',
              desc='Our 3×3 master binder — main cards in number order, then Reverse Holos at the back.'))
+    asc_master = build_set_master(rows, ASC_MASTER, {'ASC'}, ('ascended heroes',),
+        dict(name='Ascended Heroes', emoji='🦸', slug='ascended-heroes',
+             desc='Our 3×3 master binder — main cards in number order, then Reverse Holo, Energy Symbol, ball patterns, and Team Rocket at the back.'))
     c30_master = build_set_master(rows, C30_MASTER, {'30C', '30C-RGB'}, ('30th celebration',),
         dict(name='30th Celebration', emoji='🎉', slug='30th-celebration', guide='30c', code='30C',
              desc='Our official 3×3 master binder — main cards in number order, then RGB Rares at the back.'))
@@ -521,7 +532,7 @@ def main():
         settings=dict(trend_pct=S['trend_pct'], trend_min=S['trend_min_dollars'], window=S['trend_window_days'],
             psa_tiers=S['psa_tiers'], ship=round(S['return_ship_per_card'], 2), gem_gain=S['gem_min_gain'],
             gem_mult=S['gem_min_multiple'], gem_sales=S['gem_min_sales']),
-        dates=dates, history=history, ph=ph, master=master, pre_master=pre_master, dlr_master=dlr_master, pbl_master=pbl_master, c30_master=c30_master, binders=binders, sets=sets, wishlist=wishlist,
+        dates=dates, history=history, ph=ph, master=master, pre_master=pre_master, dlr_master=dlr_master, pbl_master=pbl_master, asc_master=asc_master, c30_master=c30_master, binders=binders, sets=sets, wishlist=wishlist,
         opened=[dict(o, img=img(o.get('url'))) for o in opened],
         cards={c['id']: c for c in cl})
     out['pulls'] = build_pulls(rows, cards)
@@ -534,7 +545,8 @@ def main():
     for s in sets: print(f"  {s['name']}: {s['have']}/{s['size']}")
     print(f"  {master['name']}: {master['have']}/{master['size']} ({master['have']/master['size']:.0%}), ${master['to_finish']:,.2f} to finish")
     for label, M in (('30th Celebration master binder', c30_master), ('Prismatic master binder', pre_master),
-                     ('Delta Reign master binder', dlr_master), ('Pitch Black master binder', pbl_master)):
+                     ('Delta Reign master binder', dlr_master), ('Pitch Black master binder', pbl_master),
+                     ('Ascended Heroes master binder', asc_master)):
         if not M: continue
         print(f"  {label}: {M['have']}/{M['total']} pockets, {M['pages_n']} pages")
         for s in M.get('sections') or []:
