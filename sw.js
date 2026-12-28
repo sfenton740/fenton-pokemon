@@ -1,5 +1,5 @@
 // Offline support: app shell stale-while-revalidate, data network-first, pictures cache-first. Game pictures cache on first use.
-const VERSION = 'v89-pull44-2026-12-27';
+const VERSION = 'v90-pull45-2026-12-28';
 const SHELL = 'shell-' + VERSION, DATA = 'data-' + VERSION, IMGS = 'imgs-v1', GAMES = 'games-v5';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'set-guides.js', 'trainer-dex.js', 'trainer.js', 'manifest.webmanifest', 'christmas.css', 'christmas.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
